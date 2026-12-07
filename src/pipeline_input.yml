@@ -1,0 +1,21 @@
+prefix: "2D_lumo-25_rad8_proxy"
+
+# Proxy calculation settings
+env: 2                 # 2 = 2D, 3 = 3D
+radius: 8
+weighting: false
+luminosity: -25
+lumo_scheme: 1         # 0: pure, 1: proxy, 2: strict, 3: center
+cKD: true
+
+##### lumo_scheme details #####
+# lumo_scheme : 0 = luminosity based center ranking (no proxies): pure
+    # lumo_scheme : 1 = proxy counts with only proxies > threshold : proxy
+    # lumo_scheme : 2 = proxy counts with proxies > threshold + centers with luminosity > threshold : strict
+    # lumo_scheme : 3 = proxy counts with only centers with luminosity > threshold : center
+###############################
+
+# Downstream settings
+hod_yaml: "src/hod/model/yml/flamingo/flamingo_galaxies.yml"
+richness_bins: [0, 257, 627, 1730, 4126]
+max_workers: 4

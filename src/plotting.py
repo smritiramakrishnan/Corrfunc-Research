@@ -61,3 +61,5 @@ def plot_results(rpavg_, wp_, labels = '', error = [], y_max = 0, y_min = 0):
     if (len(error) > 0):
         plt.errorbar(rpavg_, wp_, yerr = error)
     plt.loglog()
+
+    

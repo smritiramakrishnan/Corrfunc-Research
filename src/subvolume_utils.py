@@ -19,6 +19,17 @@ def create_data_counts(fname, count_var = 'mass'):
     count_var_data = np.array(data[count_var], dtype=np.float64, order='C')
     return x, y, z, count_var_data
 
+def create_data_binned(fname, start, end, count_var):
+    data = fitsio.read(fname)
+    idx = np.argsort(-data[count_var])
+    count_var_data = np.array(data[count_var][idx], dtype=np.float64, order='C')[start: end]
+    boxsize = np.max(np.array(data['px']))
+    x = np.array(data['px'][idx], dtype=np.float64, order='C')[start: end]
+    y = np.array(data['py'][idx], dtype=np.float64, order='C')[start: end]
+    z = np.array(data['pz'][idx], dtype=np.float64, order='C')[start: end]
+    print ('boxsize: ', boxsize, '; range of ', count_var, ': ', count_var_data[0], ' - ', count_var_data[-1])
+    return x, y, z, count_var_data, boxsize
+
 #Creates random data and subdivides it
 def rand_subvolume_calc(boxsize, len_, scale_ = 50, sub_ = 4):
 
@@ -46,15 +57,19 @@ def get_surr(current, sub_):
     return surrounding
 
 # Getting indexes and boundaries for subvolumes
-def subvolume_calc(boxsize = 0, fname = '', x = None, y = None, z = None, sub_ = 4,  var = 'mass', min_ = 0, counts = 0, hist = False):
+def subvolume_calc(boxsize = 0, fname = '', x = None, y = None, z = None, sub_ = 4,  var = 'mass', min_ = 0, counts = 0, 
+                   hist = False, start = -1, end = -1):
 
     if fname != '':
         if(counts > 0):
             #count_var could be mass or richness
             x, y, z, count_var = create_data_counts(fname, var)
+            boxsize = np.max(x)
+        elif (-1 < start < end): 
+            x, y, z, count_var, boxsize= create_data_binned(fname, start, end, count_var = var)
         else:
             x, y, z = create_data(fname, var = var, min_ = min_)
-        boxsize = np.max(x)
+            boxsize = np.max(x)
     elif (boxsize == 0 or (x is None or y is None or z is None)):
         raise ValueError("boxsize or xyz coords must be given")
  
@@ -110,8 +125,9 @@ def subvolume_calc(boxsize = 0, fname = '', x = None, y = None, z = None, sub_ =
 
 class WpCalculations():
 
-    def __init__(self):
-        self.sub_ = 4
+    def __init__(self, sub_ = 4, cbins = [0, 257, 627, 1730, 4126]):
+        self.sub_ = sub_
+        self.cbins = cbins
 
     # Uses semester 1 code (modified slightly) to get wp rp (mostly used for plotting histograms)
     def error_wp_calc_oldv(self, galaxies, cluster, clusters = True, mass = False):
@@ -177,20 +193,27 @@ class WpCalculations():
             rpavg.append(rpavg_/total_pairs)
         return wp, rpavg, mass 
    
-    def wp_cross_calc(self, galaxies, halos, h_var = '', h_min = 0, counts = False,
+    def wp_cross_calc(self, galaxies, halos, h_var = '', h_min = 0, counts = False, cbin_idx = -1, 
                     wps = MeasureWp(Rmin = 0.1, Rmax = 20, pimax = 100, out_loc = None, nthreads = 4, binfile_path = "rp_bins.txt")):
         
-        all_xg, all_yg, all_zg, sections_g, bin_id_g = subvolume_calc(fname = galaxies, sub_ = self.sub_)
+        all_xg, all_yg, all_zg, sections_g, bin_id_g = subvolume_calc(fname = galaxies, sub_ = self.sub_, var = '')
+        print(len(all_xg))
 
         if (counts):
             all_xh, all_yh, all_zh, sections_h, bin_id_h = subvolume_calc(fname = halos, sub_ = self.sub_, counts = 1831, var = h_var)
+        elif (cbin_idx > -1): 
+            if(cbin_idx >= len(self.cbins) - 1):
+                sys.exit('bin index out of bounds')
+            all_xh, all_yh, all_zh, sections_h, bin_id_h = subvolume_calc(fname = halos, sub_ = self.sub_, var = h_var, 
+                                                                          start = self.cbins[cbin_idx], end = self.cbins[cbin_idx + 1])
+            print(len(all_xh))
         else:
             all_xh, all_yh, all_zh, sections_h, bin_id_h = subvolume_calc(fname = halos, sub_ = self.sub_, var = h_var, min_ = h_min)
 
         boxsize = np.max(all_xg)
 
-        all_xgr, all_ygr, all_zgr, sections_gr, bin_id_gr = rand_subvolume_calc(boxsize = boxsize, len_ = len(all_xg))
-        all_xcr, all_ycr, all_zcr, sections_cr, bin_id_cr = rand_subvolume_calc(boxsize = boxsize, len_ = len(all_xh))
+        all_xgr, all_ygr, all_zgr, sections_gr, bin_id_gr = rand_subvolume_calc(boxsize = boxsize, len_ = len(all_xg), sub_ = self.sub_)
+        all_xcr, all_ycr, all_zcr, sections_cr, bin_id_cr = rand_subvolume_calc(boxsize = boxsize, len_ = len(all_xh), sub_ = self.sub_)
 
         rp_all = []
         wp_all = []
@@ -202,23 +225,27 @@ class WpCalculations():
             xg = all_xg[idx_gd]
             yg = all_yg[idx_gd]
             zg = all_zg[idx_gd]
+            print('subvolumes: ')
+            print(len(xg))
 
             idx_gr = bin_id_gr[sections_gr[sub_index]: sections_gr[sub_index + 1]]
             xgr = all_xgr[idx_gr]
             ygr = all_ygr[idx_gr]
             zgr = all_zgr[idx_gr]
-                    
+            print(len(xgr))
             ###  cross correlation starts here
 
             idx_hd = bin_id_h[sections_h[sub_index]: sections_h[sub_index + 1]]
             xh = all_xh[idx_hd]
             yh = all_yh[idx_hd]
             zh = all_zh[idx_hd]
+            print(len(xh))
 
             idx_cr = bin_id_cr[sections_cr[sub_index]: sections_cr[sub_index + 1]]
             xcr = all_xcr[idx_cr]
             ycr = all_ycr[idx_cr]
             zcr = all_zcr[idx_cr]
+            print(len(xcr))
 
             rp_base, DD_base = wps.measure_DD(xh, yh, zh, xg, yg, zg, boxsize, autocorr=False, periodic=False)
             _, RD_base = wps.measure_DD(xcr, ycr, zcr, xg, yg, zg, boxsize, autocorr=False, periodic=False)
