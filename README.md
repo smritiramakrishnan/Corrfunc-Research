@@ -10,5 +10,6 @@ Developing pipeline to test center-finding schemes to find galaxy cluster center
 • VSCode
 <br>• Slurm </br>
 <h2> Referenced Code </h2>
-• ...
+• <a href="https://github.com/manodeep/Corrfunc">Corrfunc</a>:  Manodeep Sinha, Lehman Garrison, Nick Hand, Arnaud de Mattia
+<br>• <a href="https://github.com/hywu/hod-selection-bias/tree/main/hod">hod-selection-bias</a>: Hao-Yi Wu</br>
 
